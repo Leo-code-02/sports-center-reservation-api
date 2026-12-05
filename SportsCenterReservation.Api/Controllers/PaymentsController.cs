@@ -1,11 +1,13 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SportsCenterReservation.Application.Contract;
 using SportsCenterReservation.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 
 namespace SportsCenterReservation.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class PaymentsController : ControllerBase
 {
     private readonly IPaymentService _paymentService;
