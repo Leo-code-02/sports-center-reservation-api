@@ -7,7 +7,7 @@ namespace SportsCenterReservation.Infrastructure.Migrations
     /// <inheritdoc />
     public partial class AddUserAuthFields : Migration
     {
-        /// <inheritdoc />
+        /// <inheritdoc /> 
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
