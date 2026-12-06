@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { PlusCircle, Trash2, Clock } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, Clock, Filter, X } from 'lucide-react';
 
 const DAYS = [
     'Domingo',
@@ -19,8 +19,10 @@ export default function SchedulesPage() {
 
     const [schedules, setSchedules] = useState([]);
     const [areas, setAreas] = useState([]);
+    const [filterAreaId, setFilterAreaId] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [editingId, setEditingId] = useState(null);
 
     const [form, setForm] = useState({
         sportsAreaId: '',
@@ -54,24 +56,56 @@ export default function SchedulesPage() {
         return found ? found.name : `Área #${id}`;
     };
 
-    const handleCreate = async (e) => {
+    const resetForm = () => {
+        setEditingId(null);
+        setForm({
+            sportsAreaId: '',
+            dayOfWeek: '1',
+            startTime: '08:00',
+            endTime: '10:00',
+        });
+    };
+
+    const normalizeTime = (timeStr) =>
+        timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        const payload = {
+            sportsAreaId: Number(form.sportsAreaId),
+            dayOfWeek: Number(form.dayOfWeek),
+            startTime: normalizeTime(form.startTime),
+            endTime: normalizeTime(form.endTime),
+        };
+
         try {
-            await api.post('/Schedules', {
-                sportsAreaId: Number(form.sportsAreaId),
-                dayOfWeek: Number(form.dayOfWeek),
-                startTime: `${form.startTime}:00`,
-                endTime: `${form.endTime}:00`,
-            });
+            if (editingId) {
+                await api.put(`/Schedules/${editingId}`, payload);
+            } else {
+                await api.post('/Schedules', payload);
+            }
+            resetForm();
             fetchData();
         } catch (err) {
-            setError(err.response?.data?.message || 'Error al crear el horario.');
+            setError(err.response?.data?.message || 'Error al guardar el horario.');
         }
+    };
+
+    const handleEdit = (s) => {
+        setEditingId(s.id);
+        setForm({
+            sportsAreaId: String(s.sportsAreaId),
+            dayOfWeek: String(s.dayOfWeek),
+            startTime: String(s.startTime).slice(0, 5),
+            endTime: String(s.endTime).slice(0, 5),
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handleDelete = async (id) => {
         if (!window.confirm('¿Seguro que deseas eliminar este horario?')) return;
+        setError('');
         try {
             await api.delete(`/Schedules/${id}`);
             fetchData();
@@ -79,6 +113,10 @@ export default function SchedulesPage() {
             setError(err.response?.data?.message || 'Error al eliminar el horario.');
         }
     };
+
+    const filteredSchedules = filterAreaId
+        ? schedules.filter((s) => s.sportsAreaId === Number(filterAreaId))
+        : schedules;
 
     return (
         <div className="page-container">
@@ -90,8 +128,8 @@ export default function SchedulesPage() {
             {error && <div className="error-box">{error}</div>}
 
             {isAdmin && (
-                <form onSubmit={handleCreate} className="card">
-                    <h3>Nuevo Horario</h3>
+                <form onSubmit={handleSubmit} className="card">
+                    <h3>{editingId ? `Editando Horario #${editingId}` : 'Nuevo Horario'}</h3>
                     <div className="form-grid">
                         <select
                             value={form.sportsAreaId}
@@ -130,16 +168,41 @@ export default function SchedulesPage() {
                             required
                         />
                     </div>
-                    <button type="submit" className="btn-primary" style={{ maxWidth: '220px', marginTop: '1rem' }}>
-                        <PlusCircle size={18} /> Agregar Horario
-                    </button>
+                    <div className="form-actions">
+                        <button type="submit" className="btn-primary" style={{ maxWidth: '220px' }}>
+                            <PlusCircle size={18} /> {editingId ? 'Guardar Cambios' : 'Agregar Horario'}
+                        </button>
+                        {editingId && (
+                            <button type="button" onClick={resetForm} className="btn-secondary">
+                                <X size={16} /> Cancelar
+                            </button>
+                        )}
+                    </div>
                 </form>
             )}
 
+            <div className="toolbar">
+                <div className="search-box">
+                    <Filter size={17} color="#64748b" />
+                    <select
+                        value={filterAreaId}
+                        onChange={(e) => setFilterAreaId(e.target.value)}
+                        style={{ border: 'none', outline: 'none', width: '100%', background: 'transparent' }}
+                    >
+                        <option value="">Todas las áreas deportivas</option>
+                        {areas.map((a) => (
+                            <option key={a.id} value={a.id}>
+                                {a.name} ({a.sportType})
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+
             {loading ? (
                 <p>Cargando horarios...</p>
-            ) : schedules.length === 0 ? (
-                <div className="card empty-state">No hay horarios registrados aún.</div>
+            ) : filteredSchedules.length === 0 ? (
+                <div className="card empty-state">No hay horarios registrados para este filtro.</div>
             ) : (
                 <div className="card table-wrapper">
                     <table className="data-table">
@@ -154,7 +217,7 @@ export default function SchedulesPage() {
                             </tr>
                         </thead>
                         <tbody>
-                            {schedules.map((s) => (
+                            {filteredSchedules.map((s) => (
                                 <tr key={s.id}>
                                     <td>#{s.id}</td>
                                     <td><strong>{getAreaName(s.sportsAreaId)}</strong></td>
@@ -163,9 +226,14 @@ export default function SchedulesPage() {
                                     <td>{s.endTime}</td>
                                     {isAdmin && (
                                         <td>
-                                            <button onClick={() => handleDelete(s.id)} className="btn-icon-danger" title="Eliminar">
-                                                <Trash2 size={16} />
-                                            </button>
+                                            <div className="action-btns">
+                                                <button onClick={() => handleEdit(s)} className="btn-icon-edit" title="Editar">
+                                                    <Pencil size={16} />
+                                                </button>
+                                                <button onClick={() => handleDelete(s.id)} className="btn-icon-danger" title="Eliminar">
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
                                         </td>
                                     )}
                                 </tr>
