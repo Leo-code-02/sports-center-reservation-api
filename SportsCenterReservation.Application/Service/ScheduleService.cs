@@ -53,7 +53,7 @@ public class ScheduleService : IScheduleService
 
     public async Task<ServiceResult<ScheduleReadDto>> CreateAsync(ScheduleCreateDto dto)
     {
-        if (dto.StartTime >= dto.EndTime)
+        if (dto.StartTime == dto.EndTime)
             return ServiceResult<ScheduleReadDto>.Fail("Start time must be earlier than end time.");
 
         if (!await _sportsAreaRepository.ExistsAsync(a => a.Id == dto.SportsAreaId))

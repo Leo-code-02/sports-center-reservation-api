@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { MapPin, Users, CalendarCheck, DollarSign, ArrowRight } from 'lucide-react';
+import { usePreferences } from '../context/PreferencesContext';
+import { MapPin, Users, CalendarCheck, ArrowRight, TrendingUp } from 'lucide-react';
 
 export default function DashboardPage() {
     const { user } = useAuth();
+    const { formatMoney, t } = usePreferences();
     const isAdmin = user?.role === 'Admin';
 
     const [stats, setStats] = useState({
@@ -14,6 +16,7 @@ export default function DashboardPage() {
         activeReservations: 0,
         totalRevenue: 0,
     });
+    const [areaDistribution, setAreaDistribution] = useState([]);
     const [recentReservations, setRecentReservations] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -30,15 +33,26 @@ export default function DashboardPage() {
 
                 const results = await Promise.all(requests);
                 const areas = results[0].data.data || [];
-                const reservations = results[1].data.data || [];
+                const allReservations = results[1].data.data || [];
                 const payments = results[2].data.data || [];
                 const users = isAdmin && results[3] ? results[3].data.data || [] : [];
 
-                const activeReservations = reservations.filter(
+                const visibleReservations = isAdmin
+                    ? allReservations
+                    : allReservations.filter(
+                        (r) => r.userId === user?.userId || r.userName === user?.fullName
+                    );
+
+                const activeReservations = visibleReservations.filter(
                     (r) => r.status !== 2 && r.status !== 'Cancelled'
                 ).length;
 
                 const totalRevenue = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+                const countsByArea = areas.map((area) => {
+                    const count = allReservations.filter((r) => r.sportsAreaId === area.id).length;
+                    return { name: area.name, count };
+                });
 
                 setStats({
                     areas: areas.length,
@@ -46,104 +60,163 @@ export default function DashboardPage() {
                     activeReservations,
                     totalRevenue,
                 });
-
-                setRecentReservations(reservations.slice(-5).reverse());
+                setAreaDistribution(countsByArea);
+                setRecentReservations(visibleReservations.slice(-5).reverse());
             } catch (err) {
-                console.error('Error cargando métricas del dashboard:', err);
+                console.error(err);
             } finally {
                 setLoading(false);
             }
         };
 
         fetchDashboard();
-    }, [isAdmin]);
+    }, [isAdmin, user]);
+
+    const maxCount = Math.max(...areaDistribution.map((a) => a.count), 1);
 
     return (
         <div className="page-container">
-            <div className="page-header">
-                <h2>Panel Principal</h2>
-                <p>Resumen en tiempo real de tu centro deportivo, {user?.fullName}.</p>
-            </div>
+            <header className="editorial-header">
+                <div>
+                    <span className="editorial-kicker">
+                        {isAdmin ? t('adminPanel') : t('memberPortal')}
+                    </span>
+                    <h2>{t('hello')}, {user?.fullName}</h2>
+                    <p>{isAdmin ? t('adminDashSub') : t('clientDashSub')}</p>
+                </div>
+                <Link to="/reservations" className="btn-primary" style={{ textDecoration: 'none' }}>
+                    {t('newReservation')} <ArrowRight size={16} />
+                </Link>
+            </header>
 
             {loading ? (
-                <p>Cargando métricas en tiempo real...</p>
+                <div className="surface-block empty-state">{t('loadingMetrics')}</div>
             ) : (
                 <>
-                    <div className="kpi-grid">
-                        <div className="kpi-card">
-                            <div className="kpi-icon kpi-blue"><MapPin size={22} /></div>
-                            <div>
-                                <span className="kpi-label">Áreas Activas</span>
-                                <h3 className="kpi-value">{stats.areas}</h3>
-                            </div>
-                        </div>
-
-                        {isAdmin && (
-                            <div className="kpi-card">
-                                <div className="kpi-icon kpi-purple"><Users size={22} /></div>
-                                <div>
-                                    <span className="kpi-label">Usuarios Registrados</span>
-                                    <h3 className="kpi-value">{stats.users}</h3>
+                    <section className="dash-asymmetric">
+                        {isAdmin ? (
+                            <div className="surface-dark hero-metric">
+                                <span className="hero-metric-tag">
+                                    <TrendingUp size={15} /> {t('totalRevenue')}
+                                </span>
+                                <div className="hero-metric-value">
+                                    {formatMoney(stats.totalRevenue)}
                                 </div>
+                                <div className="hero-metric-foot">{t('revenueFoot')}</div>
+                            </div>
+                        ) : (
+                            <div className="surface-dark hero-metric">
+                                <span className="hero-metric-tag">
+                                    <CalendarCheck size={15} /> {t('myActiveReservations')}
+                                </span>
+                                <div className="hero-metric-value">
+                                    {stats.activeReservations}{' '}
+                                    {stats.activeReservations === 1
+                                        ? t('reservationSingular')
+                                        : t('reservationPlural')}
+                                </div>
+                                <div className="hero-metric-foot">{t('clientHeroFoot')}</div>
                             </div>
                         )}
 
-                        <div className="kpi-card">
-                            <div className="kpi-icon kpi-amber"><CalendarCheck size={22} /></div>
-                            <div>
-                                <span className="kpi-label">Reservas Activas</span>
-                                <h3 className="kpi-value">{stats.activeReservations}</h3>
+                        <div className="sub-metrics-grid">
+                            <div className="sub-metric-card">
+                                <span className="sub-metric-label">
+                                    {t('availableAreas')} <MapPin size={16} />
+                                </span>
+                                <span className="sub-metric-value">{stats.areas}</span>
                             </div>
-                        </div>
 
-                        <div className="kpi-card">
-                            <div className="kpi-icon kpi-green"><DollarSign size={22} /></div>
-                            <div>
-                                <span className="kpi-label">Ingresos por Pagos</span>
-                                <h3 className="kpi-value">RD$ {stats.totalRevenue.toLocaleString()}</h3>
+                            <div className="sub-metric-card">
+                                <span className="sub-metric-label">
+                                    {isAdmin ? t('activeReservations') : t('myReservations')}{' '}
+                                    <CalendarCheck size={16} />
+                                </span>
+                                <span className="sub-metric-value">{stats.activeReservations}</span>
                             </div>
-                        </div>
-                    </div>
 
-                    <div className="card">
-                        <div className="card-header-row">
-                            <h3>Últimas Reservas</h3>
+                            {isAdmin && (
+                                <div className="sub-metric-card wide">
+                                    <span className="sub-metric-label">
+                                        {t('registeredUsers')} <Users size={16} />
+                                    </span>
+                                    <span className="sub-metric-value">{stats.users}</span>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
+                    {isAdmin && (
+                        <section className="surface-block">
+                            <div className="block-title-row">
+                                <h3>{t('demandByArea')}</h3>
+                                <Link to="/areas" className="link-inline">
+                                    {t('manageAreas')} <ArrowRight size={14} />
+                                </Link>
+                            </div>
+                            {areaDistribution.length === 0 ? (
+                                <p className="empty-state">{t('noAreasStats')}</p>
+                            ) : (
+                                <div className="vchart-container">
+                                    {areaDistribution.map((item) => (
+                                        <div key={item.name} className="vchart-col">
+                                            <span className="vchart-value">{item.count}</span>
+                                            <div className="vchart-bar-wrap">
+                                                <div
+                                                    className="vchart-bar"
+                                                    style={{
+                                                        height: `${item.count > 0 ? Math.max((item.count / maxCount) * 100, 12) : 0
+                                                            }%`,
+                                                    }}
+                                                />
+                                            </div>
+                                            <span className="vchart-label" title={item.name}>
+                                                {item.name}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    )}
+
+                    <section className="surface-block">
+                        <div className="block-title-row">
+                            <h3>{isAdmin ? t('recentActivity') : t('myRecentReservations')}</h3>
                             <Link to="/reservations" className="link-inline">
-                                Ver todas <ArrowRight size={15} />
+                                {t('viewAll')} <ArrowRight size={14} />
                             </Link>
                         </div>
 
                         {recentReservations.length === 0 ? (
-                            <p className="empty-state" style={{ padding: '1rem 0' }}>
-                                Aún no hay reservas registradas.
-                            </p>
+                            <p className="empty-state">{t('noReservationsYet')}</p>
                         ) : (
                             <div className="table-wrapper">
                                 <table className="data-table">
                                     <thead>
                                         <tr>
-                                            <th>ID</th>
-                                            <th>Usuario</th>
-                                            <th>Área</th>
-                                            <th>Fecha</th>
-                                            <th>Monto</th>
+                                            <th>{t('colId')}</th>
+                                            {isAdmin && <th>{t('colUser')}</th>}
+                                            <th>{t('colArea')}</th>
+                                            <th>{t('colDate')}</th>
+                                            <th>{t('colAmount')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {recentReservations.map((r) => (
                                             <tr key={r.id}>
                                                 <td>#{r.id}</td>
-                                                <td>{r.userName}</td>
+                                                {isAdmin && <td>{r.userName}</td>}
                                                 <td><strong>{r.sportsAreaName}</strong></td>
                                                 <td>{new Date(r.reservationDate).toLocaleDateString()}</td>
-                                                <td>RD$ {r.totalAmount}</td>
+                                                <td>{formatMoney(r.totalAmount)}</td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             </div>
                         )}
-                    </div>
+                    </section>
                 </>
             )}
         </div>
