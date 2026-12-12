@@ -3,6 +3,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SportsCenterReservation.Application.Contract;
 using SportsCenterReservation.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -29,6 +30,7 @@ public class SportsAreasController : ControllerBase
         return result.Success ? Ok(result) : NotFound(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<IActionResult> CreateSportsArea(SportsAreaCreateDto dto)
     {
@@ -38,6 +40,7 @@ public class SportsAreasController : ControllerBase
         return CreatedAtAction(nameof(GetSportsArea), new { id = result.Data!.Id }, result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateSportsArea(int id, SportsAreaCreateDto dto)
     {
@@ -45,6 +48,7 @@ public class SportsAreasController : ControllerBase
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteSportsArea(int id)
     {

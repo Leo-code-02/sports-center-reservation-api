@@ -1,8 +1,8 @@
 ﻿namespace SportsCenterReservation.Api.Controllers;
-
 using Microsoft.AspNetCore.Mvc;
 using SportsCenterReservation.Application.Contract;
 using SportsCenterReservation.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -29,6 +29,7 @@ public class SchedulesController : ControllerBase
         return result.Success ? Ok(result) : NotFound(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<IActionResult> CreateSchedule(ScheduleCreateDto dto)
     {
@@ -38,6 +39,7 @@ public class SchedulesController : ControllerBase
         return CreatedAtAction(nameof(GetSchedule), new { id = result.Data!.Id }, result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateSchedule(int id, ScheduleCreateDto dto)
     {
@@ -45,6 +47,7 @@ public class SchedulesController : ControllerBase
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteSchedule(int id)
     {

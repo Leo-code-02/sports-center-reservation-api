@@ -3,9 +3,11 @@
 using Microsoft.AspNetCore.Mvc;
 using SportsCenterReservation.Application.Contract;
 using SportsCenterReservation.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ReservationsController : ControllerBase
 {
     private readonly IReservationService _reservationService;
