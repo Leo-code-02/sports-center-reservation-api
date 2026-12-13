@@ -1,12 +1,11 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'https://localhost:7193/api',
+    baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7193/api',
     headers: {
         'Content-Type': 'application/json',
     },
 });
-
 
 api.interceptors.request.use(
     (config) => {
