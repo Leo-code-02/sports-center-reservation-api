@@ -278,7 +278,7 @@ export default function SportsAreasPage() {
                     {filteredAreas.map((area) => {
                         const activeBookings = getActiveCount(area.id);
                         const isFull = activeBookings >= Number(area.maxCapacity || 1);
-                        const unit = isMonthlySport(area.sportType) ? t('perMonth') : t('perHour');
+                        const unit = isMonthlySport(area.sportType) ? t('perMonth') : (isEn ? '/ day' : '/ día');
 
                         return (
                             <article key={area.id} className="area-showcase">
